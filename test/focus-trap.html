@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Focus test</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; margin: 40px; }
+      #message { width: 420px; height: 60px; }
+      .card { margin-top: 24px; padding: 16px; border: 1px solid #ccc; border-radius: 8px; width: 420px; }
+    </style>
+  </head>
+  <body>
+    <h1>A page that holds on to focus</h1>
+    <p>The message box takes focus back in four ways. The picker must still focus its note field.</p>
+    <textarea id="message" placeholder="Write a message …" autofocus></textarea>
+    <div class="card" id="target">Pick this element</div>
+    <script>
+      const box = document.getElementById('message');
+      window.steals = 0;
+      const steal = () => { window.steals++; box.focus(); };
+      box.addEventListener('blur', () => setTimeout(steal, 0));            // refocus on blur
+      document.addEventListener('focusin', (e) => { if (e.target !== box) steal(); }); // focus trap
+      document.addEventListener('focusout', (e) => { if (e.relatedTarget && e.relatedTarget !== box) steal(); });
+      document.addEventListener('keydown', (e) => { if (e.target !== box) steal(); }); // type-to-focus
+      box.focus();
+    </script>
+  </body>
+</html>

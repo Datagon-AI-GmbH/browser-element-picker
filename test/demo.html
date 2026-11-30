@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Element Picker Demo</title>
+    <style>
+      body { font: 15px/1.5 system-ui, sans-serif; margin: 40px; background: #faf9f5; color: #141413; }
+      .card { background: #fff; border: 1px solid #e3e0d6; border-radius: 12px; padding: 20px; max-width: 520px; }
+      .row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid #eee; }
+      button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #c9c5b8; background: #fff; cursor: pointer; }
+      button.primary { background: #d97757; border-color: #d97757; color: #fff; }
+    </style>
+  </head>
+  <body>
+    <h1>Element Picker Demo</h1>
+    <p>A React 19 page in development mode for trying the extension (Cmd+Shift+E).</p>
+    <div id="root"></div>
+    <script type="module">
+      import React from 'https://esm.sh/react@19.1.0?dev';
+      import { createRoot } from 'https://esm.sh/react-dom@19.1.0/client?dev';
+      const h = React.createElement;
+
+      function SaveButton({ label }) {
+        const [count, setCount] = React.useState(0);
+        return h('button', { className: 'primary', 'data-testid': `save-${label}`, onClick: () => setCount(count + 1) }, `Save (${count})`);
+      }
+      function PropertyRow({ name }) {
+        return h('div', { className: 'row' }, h('span', null, name), h(SaveButton, { label: name }));
+      }
+      function SettingsCard() {
+        return h('div', { className: 'card' }, h('h2', null, 'Settings'),
+          ['Default', 'Tolerance', 'Unit'].map((name) => h(PropertyRow, { key: name, name })));
+      }
+      createRoot(document.getElementById('root')).render(h(SettingsCard));
+    </script>
+  </body>
+</html>
