@@ -4,7 +4,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { COPIED, INBOX, SHOTS, ensureDirs, listSessions, prune } from './lib.mjs';
+import { COPIED, SHOTS, ensureDirs, prune } from './lib.mjs';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -15,14 +15,10 @@ function reply(message) {
   process.stdout.write(Buffer.concat([header, body]));
 }
 
-// 'send' queues the selection in the inbox of a session. 'store' only saves it,
-// so the clipboard text can point at the screenshots and the detail file.
-function handleSelection(message) {
-  const { target, items } = message;
-  const queue = message.type === 'send';
-  if (!Array.isArray(items) || items.length === 0) throw new Error('No elements to send');
-  const toNext = target === 'next';
-  if (queue && !toNext && !(target && typeof target.sessionId === 'string')) throw new Error('Invalid target');
+/** Saves screenshots and a detail file, so the clipboard text can point at them. */
+function store(message) {
+  const { items } = message;
+  if (!Array.isArray(items) || items.length === 0) throw new Error('No elements to store');
 
   ensureDirs();
   prune(SHOTS, 7 * DAY);
@@ -39,7 +35,7 @@ function handleSelection(message) {
     return rest;
   });
 
-  const delivery = {
+  const details = {
     id,
     createdAt: Date.now(),
     page: message.page || {},
@@ -47,31 +43,17 @@ function handleSelection(message) {
     note: typeof message.note === 'string' ? message.note : '',
     items: cleanItems,
   };
-  const screenshots = cleanItems.map((item) => item.screenshotPath || null);
-
-  if (!queue) {
-    const file = path.join(COPIED, `${id}.json`);
-    fs.writeFileSync(file, JSON.stringify(delivery, null, 2), { mode: 0o600 });
-    return { ok: true, id, file, screenshots };
-  }
-
-  delivery.target = toNext ? 'next' : { sessionId: target.sessionId, pid: Number(target.pid) || null };
-  // Write then rename so a hook never sees a half-written file.
-  const tmp = path.join(INBOX, `.tmp-${id}`);
-  fs.writeFileSync(tmp, JSON.stringify(delivery, null, 2), { mode: 0o600 });
-  fs.renameSync(tmp, path.join(INBOX, `${id}.json`));
-  return { ok: true, id, screenshots };
+  const file = path.join(COPIED, `${id}.json`);
+  fs.writeFileSync(file, JSON.stringify(details, null, 2), { mode: 0o600 });
+  return { ok: true, id, file, screenshots: cleanItems.map((item) => item.screenshotPath || null) };
 }
 
 function handle(message) {
   switch (message?.type) {
     case 'ping':
       return { ok: true };
-    case 'sessions':
-      return { ok: true, sessions: listSessions() };
-    case 'send':
     case 'store':
-      return handleSelection(message);
+      return store(message);
     default:
       throw new Error(`Unknown message type: ${message?.type}`);
   }

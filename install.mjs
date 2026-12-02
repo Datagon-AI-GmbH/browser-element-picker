@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// One-time setup: registers the native messaging host with Chrome and adds
-// the UserPromptSubmit hook to Claude Code's user settings.
+// One-time setup: registers the native messaging host with Chrome, which saves
+// the element screenshots that the copied text points at.
 //   node install.mjs            install or update
-//   node install.mjs --remove   undo both
+//   node install.mjs --remove   undo it
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +22,6 @@ const NODE =
     }
   }) || process.execPath;
 const WRAPPER = path.join(ROOT, 'host', 'run-host.sh');
-const HOOK_COMMAND = `"${NODE}" "${path.join(ROOT, 'host', 'hook.mjs')}"`;
 const SETTINGS = path.join(os.homedir(), '.claude', 'settings.json');
 const remove = process.argv.includes('--remove');
 
@@ -60,7 +59,7 @@ function installHost() {
   fs.writeFileSync(WRAPPER, `#!/bin/sh\nexec "${NODE}" "${path.join(ROOT, 'host', 'host.mjs')}"\n`, { mode: 0o755 });
   const manifest = {
     name: HOST_NAME,
-    description: 'Claude Element Picker bridge to Claude Code',
+    description: 'Claude Element Picker: saves element screenshots',
     path: WRAPPER,
     type: 'stdio',
     allowed_origins: [`chrome-extension://${extensionId()}/`],
@@ -73,28 +72,31 @@ function installHost() {
   }
 }
 
-function installHook() {
-  const settings = fs.existsSync(SETTINGS) ? JSON.parse(fs.readFileSync(SETTINGS, 'utf8')) : {};
+/**
+ * Earlier versions added a UserPromptSubmit hook to Claude Code's settings.
+ * Take it out again if it is there; leave everything else untouched.
+ */
+function removeOldHook() {
+  if (!fs.existsSync(SETTINGS)) return;
+  const settings = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
   const isOurs = (group) => group.hooks?.some((hook) => hook.command?.includes(path.join('host', 'hook.mjs')));
-  const groups = (settings.hooks?.UserPromptSubmit || []).filter((group) => !isOurs(group));
-  if (!remove) {
-    groups.push({ hooks: [{ type: 'command', command: HOOK_COMMAND, timeout: 5 }] });
-  }
-  settings.hooks = { ...settings.hooks, UserPromptSubmit: groups };
-  if (groups.length === 0) delete settings.hooks.UserPromptSubmit;
+  const groups = settings.hooks?.UserPromptSubmit;
+  if (!Array.isArray(groups) || !groups.some(isOurs)) return;
 
-  if (fs.existsSync(SETTINGS)) {
-    const backup = `${SETTINGS}.bak-element-picker`;
-    if (!fs.existsSync(backup)) fs.copyFileSync(SETTINGS, backup);
-  }
+  const backup = `${SETTINGS}.bak-element-picker`;
+  if (!fs.existsSync(backup)) fs.copyFileSync(SETTINGS, backup);
+  const kept = groups.filter((group) => !isOurs(group));
+  if (kept.length) settings.hooks.UserPromptSubmit = kept;
+  else delete settings.hooks.UserPromptSubmit;
+  if (Object.keys(settings.hooks).length === 0) delete settings.hooks;
   const tmp = `${SETTINGS}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, `${JSON.stringify(settings, null, 2)}\n`);
   fs.renameSync(tmp, SETTINGS);
-  console.log(remove ? 'Claude Code hook removed.' : `Claude Code hook added to ${SETTINGS}`);
+  console.log(`Removed the old Claude Code hook from ${SETTINGS}`);
 }
 
 installHost();
-installHook();
+removeOldHook();
 if (!remove) {
   console.log(`\nExtension id: ${extensionId()}`);
   console.log(`Load it once: chrome://extensions → Developer mode → "Load unpacked" → ${path.join(ROOT, 'extension')}`);

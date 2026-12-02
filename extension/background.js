@@ -1,5 +1,5 @@
-// Service worker: injects the picker on demand, takes screenshots and talks
-// to the native host that hands selections to Claude Code.
+// Service worker: injects the picker on demand, takes element screenshots and
+// has the native host save them, so the copied text can point at the files.
 const NATIVE_HOST = 'com.claude_picker.host';
 const MAX_SHOT_EDGE = 1400;
 
@@ -69,8 +69,8 @@ async function captureElements(windowId, rects, viewportWidth) {
   return shots;
 }
 
-/** 'send' queues the selection for a session, 'store' only saves it and returns the file paths. */
-async function handleTransfer(message, sender) {
+/** Saves screenshots and details through the native host and returns the file paths. */
+async function handleStore(message, sender) {
   let shots = [];
   let screenshotError = null;
   try {
@@ -80,8 +80,7 @@ async function handleTransfer(message, sender) {
   }
   const items = message.items.map((item, index) => ({ ...item, screenshot: shots[index] || undefined }));
   const result = await native({
-    type: message.type,
-    target: message.target,
+    type: 'store',
     note: message.note,
     page: message.page,
     viewport: message.viewport,
@@ -106,8 +105,7 @@ async function showState(tabId, active) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   let work;
   if (message?.type === 'state') work = showState(sender.tab.id, Boolean(message.active));
-  else if (message?.type === 'sessions') work = native({ type: 'sessions' });
-  else if (message?.type === 'send' || message?.type === 'store') work = handleTransfer(message, sender);
+  else if (message?.type === 'store') work = handleStore(message, sender);
   else work = Promise.reject(new Error('Unknown message'));
   work.then(sendResponse, (err) => sendResponse({ ok: false, error: String(err?.message || err) }));
   return true; // async response

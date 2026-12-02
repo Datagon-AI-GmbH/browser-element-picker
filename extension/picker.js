@@ -1,6 +1,7 @@
 // Content script (isolated world), injected on demand. Hover highlights an
-// element, click selects it, the panel sends the selection to a Claude Code
-// session through the background worker. Injecting it again toggles it off.
+// element, click selects it, Copy puts a description for Claude Code on the
+// clipboard (with paths to screenshots the native host saved). Injecting it
+// again toggles it off.
 (() => {
   if (window.__claudePicker) {
     window.__claudePicker.toggle();
@@ -27,11 +28,8 @@
   let hoverEl = null;
   let hoverTrail = []; // elements we walked up from with ArrowUp
   let selected = []; // [{ el, info }]
-  let sessions = [];
-  let sessionError = null;
   let frame = 0;
   let busy = false;
-  let defaultAction = 'copy'; // what Enter does: 'copy' or 'send'; the choice is stored
 
   // ---------- describing an element ----------
 
@@ -184,17 +182,14 @@
     .chip button:hover { color: #fff; }
     .empty { color: #a8a39a; margin-bottom: 8px; }
     label { display: block; color: #a8a39a; font-size: 11px; margin: 6px 0 3px; }
-    select, textarea { width: 100%; background: #141413; color: #f5f4ef; border: 1px solid #3d3b38;
+    textarea { width: 100%; background: #141413; color: #f5f4ef; border: 1px solid #3d3b38;
       border-radius: 8px; padding: 7px 8px; font-size: 13px; outline: none; }
-    select:focus, textarea:focus { border-color: ${ACCENT}; }
+    textarea:focus { border-color: ${ACCENT}; }
     textarea { resize: vertical; min-height: 54px; }
     .row { display: flex; gap: 8px; margin-top: 10px; }
     .btn { all: unset; cursor: pointer; text-align: center; padding: 7px 12px; border-radius: 8px;
       font-weight: 600; font-size: 13px; background: #33312e; color: #f5f4ef; }
-    .btn.primary { flex: 1; order: -1; background: ${ACCENT}; color: #fff; }
-    .mode { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: #a8a39a; font-size: 11px; }
-    .mode button { all: unset; cursor: pointer; padding: 2px 8px; border-radius: 6px; background: #2a2927; color: #a8a39a; }
-    .mode button.on { background: #55514b; color: #fff; }
+    .btn.primary { flex: 1; background: ${ACCENT}; color: #fff; }
     .btn[disabled] { opacity: .45; cursor: default; }
     .msg { margin-top: 8px; font-size: 12px; color: #a8a39a; white-space: pre-wrap; }
     .msg.err { color: #ff9b8a; }
@@ -221,39 +216,20 @@
 
     const panel = el('div', { className: 'panel' }, [
       el('div', { className: 'head' }, [
-        el('span', { textContent: 'Send to Claude Code' }),
+        el('span', { textContent: 'Copy for Claude Code' }),
         el('span', { className: 'hint', textContent: 'Esc closes · ↑ parent element' }),
       ]),
       el('div', { className: 'chips' }),
-      el('label', { textContent: 'Session' }),
-      el('select', { className: 'session' }),
       el('label', { textContent: 'Note (optional)' }),
-      el('textarea', { className: 'note' }),
+      el('textarea', { className: 'note', placeholder: 'e.g. "reduce the spacing" — Enter copies' }),
       el('div', { className: 'row' }, [
-        el('button', { className: 'btn send' }),
-        el('button', { className: 'btn copy' }),
-      ]),
-      el('div', { className: 'mode' }, [
-        el('span', { textContent: 'Enter key:' }),
-        el('button', { className: 'mode-copy', textContent: 'Copy' }),
-        el('button', { className: 'mode-send', textContent: 'Send' }),
+        el('button', { className: 'btn primary copy', textContent: 'Copy ↵' }),
       ]),
       el('div', { className: 'msg' }),
     ]);
     root.append(panel);
 
-    root.querySelector('.send').addEventListener('click', send);
     root.querySelector('.copy').addEventListener('click', copy);
-    root.querySelector('.session').addEventListener('change', (event) => {
-      chrome.storage.local.set({ [`target:${location.origin}`]: event.target.value });
-    });
-    for (const action of ['copy', 'send']) {
-      root.querySelector(`.mode-${action}`).addEventListener('click', () => {
-        defaultAction = action;
-        chrome.storage.local.set({ defaultAction });
-        renderMode();
-      });
-    }
     document.documentElement.append(host);
   }
 
@@ -324,24 +300,7 @@
         remove,
       ]));
     });
-    root.querySelector('.send').disabled = selected.length === 0 || busy;
-    root.querySelector('.copy').disabled = selected.length === 0;
-  }
-
-  const runDefault = () => (defaultAction === 'send' ? send() : copy());
-
-  /** The default action is the highlighted button and what Enter does. */
-  function renderMode() {
-    for (const action of ['copy', 'send']) {
-      const isDefault = action === defaultAction;
-      const label = action === 'copy' ? 'Copy' : 'Send';
-      const button = root.querySelector(`.btn.${action}`);
-      button.classList.toggle('primary', isDefault);
-      button.textContent = isDefault ? `${label} ↵` : label;
-      root.querySelector(`.mode-${action}`).classList.toggle('on', isDefault);
-    }
-    root.querySelector('.note').placeholder =
-      `e.g. "reduce the spacing" — Enter ${defaultAction === 'send' ? 'sends' : 'copies'}`;
+    root.querySelector('.copy').disabled = selected.length === 0 || busy;
   }
 
   function message(text, kind = '') {
@@ -350,44 +309,15 @@
     node.className = `msg ${kind}`;
   }
 
-  function sessionLabel(session) {
-    const dir = session.cwd.split('/').filter(Boolean).pop() || session.cwd;
-    const name = session.name && session.name !== dir ? `${session.name} — ` : '';
-    const state = session.status === 'busy' ? ' · busy' : '';
-    return `${name}${dir}${state}`;
-  }
-
-  async function loadSessions() {
-    const select = root.querySelector('.session');
-    const response = await chrome.runtime.sendMessage({ type: 'sessions' }).catch((err) => ({ ok: false, error: String(err) }));
-    sessions = response?.ok ? response.sessions : [];
-    sessionError = response?.ok ? null : response?.error || 'unknown error';
-    select.replaceChildren();
-    for (const session of sessions) {
-      select.append(el('option', { value: session.sessionId, textContent: sessionLabel(session), title: session.cwd }));
-    }
-    select.append(el('option', { value: 'next', textContent: 'Next prompt (any session)' }));
-    if (sessionError) {
-      message(`No connection to Claude Code: ${sessionError}\nRun "node install.mjs", then reload the extension. Copy still works.`, 'err');
-    } else if (sessions.length === 0) {
-      message('No running Claude Code session found.');
-    }
-    const key = `target:${location.origin}`;
-    const stored = (await chrome.storage.local.get(key))[key];
-    // Last choice for this site if that session still runs, else the most recently active one.
-    if (stored && Array.from(select.options).some((option) => option.value === stored)) select.value = stored;
-  }
-
   // ---------- actions ----------
 
   const nextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
 
   /**
    * Hands the selection to the background worker, which screenshots each element
-   * and passes everything to the native host: 'send' queues it for a session,
-   * 'store' only saves the files so their paths can go into the clipboard text.
+   * and has the native host save them, so their paths can go into the clipboard text.
    */
-  async function transmit(type, extra) {
+  async function store(note) {
     // Fresh geometry, and no picker UI in the screenshot.
     const items = selected.map(({ el: node, info }) => {
       const rect = node.getBoundingClientRect();
@@ -403,8 +333,8 @@
     await nextFrame();
     const response = await chrome.runtime
       .sendMessage({
-        type,
-        ...extra,
+        type: 'store',
+        note,
         items,
         rects,
         page: { url: location.href, title: document.title },
@@ -429,35 +359,21 @@
     }
   }
 
-  async function send() {
-    if (busy || selected.length === 0) return;
-    busy = true;
-    renderChips();
-    message('Sending …');
-    const choice = root.querySelector('.session').value;
-    const session = sessions.find((entry) => entry.sessionId === choice);
-    const target = session ? { sessionId: session.sessionId, pid: session.pid } : 'next';
-    const note = root.querySelector('.note').value.trim();
-    const response = await transmit('send', { target, note });
-    busy = false;
-    if (!response?.ok) {
-      renderChips();
-      message(`Send failed: ${response?.error || 'unknown error'}`, 'err');
-      return;
-    }
-    stop(); // closing is the confirmation; on failure the panel stays open with the error
-  }
-
   async function copy() {
     if (busy || selected.length === 0) return;
     busy = true;
     const note = root.querySelector('.note').value.trim();
     // Without the native host there is no screenshot, the text is still worth copying.
-    const stored = await transmit('store', { note });
+    const stored = await store(note);
     busy = false;
     try {
       await writeClipboard(asText(note, stored?.ok ? stored : null));
-      stop();
+      if (stored?.ok) {
+        stop(); // closing is the confirmation
+      } else {
+        message('Copied, but without screenshots: run "node install.mjs" and reload the extension.', 'err');
+        setTimeout(stop, 4000);
+      }
     } catch (err) {
       renderChips();
       message(`Copy failed: ${err.message}`, 'err');
@@ -492,9 +408,9 @@
     if (existing >= 0) selected.splice(existing, 1);
     else selected.push({ el: target, info: describe(target) });
     renderChips();
-    // Ready to type a note right away; Enter then runs the default action.
+    // Ready to type a note right away; Enter then copies.
     if (existing < 0) focusNote();
-    if (!sessionError) message('');
+    message('');
   }
 
   /**
@@ -520,10 +436,10 @@
     if (event.key === 'Escape') {
       stop();
     } else if (root.activeElement !== note) {
-      // buttons and the session list keep their normal keyboard behaviour
+      // the button keeps its normal keyboard behaviour
     } else if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
-      runDefault();
+      copy();
     } else if (note.value === '' && walkHover(event.key)) {
       event.preventDefault(); // the note has focus after a pick, the arrows should still work
     }
@@ -546,7 +462,7 @@
       // Works without clicking into the panel first: pick, Enter, done.
       event.preventDefault();
       event.stopImmediatePropagation();
-      runDefault();
+      copy();
     } else if (walkHover(event.key)) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -577,14 +493,7 @@
     selected = [];
     hoverEl = null;
     buildUi();
-    renderMode();
     renderChips();
-    loadSessions();
-    chrome.storage.local.get('defaultAction').then((stored) => {
-      if (!active || !['copy', 'send'].includes(stored.defaultAction)) return;
-      defaultAction = stored.defaultAction;
-      renderMode();
-    });
     window.addEventListener('mousemove', onMove, true);
     for (const type of KEY_EVENTS) window.addEventListener(type, onKey, true);
     for (const type of FOCUS_EVENTS) window.addEventListener(type, onFocusMove, true);

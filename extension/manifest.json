@@ -2,9 +2,9 @@
   "manifest_version": 3,
   "name": "Claude Element Picker",
   "version": "0.1.0",
-  "description": "Click elements on a page and send them to a running Claude Code session.",
+  "description": "Click elements on a page and copy them, with screenshots, for Claude Code.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1msDs/LJLe9qvlz9Lyn7gJ+JBVbJwHyBnYE2MpzWti7uO+fWis73r7hNxJxVX6VAlHvTOiVtvacUS1UIKTnu00tN80JNTfc9R6n/50IR4mxFGAlSCn13qq2fmFdp4q4OlxqUeJMxfVCYwE5WL/RN6ShJC5VeDjkJWv3f/iDr688voTY0OALcFObgnUZ8XLdPzZqKqSZScJfISFd28FBpd/dvQp6xFisZYpLj+hQIZLnmblKTLZ+6YoE+D2QEBTvBGUxxIJn49/Qx533tyb8JIsak4PNfjeWSFpMcZF7hUubnfzLiIpuNG8ob0cv3SCM1xlAE/HKHGID0TIrdldXpIQIDAQAB",
-  "permissions": ["activeTab", "scripting", "nativeMessaging", "storage"],
+  "permissions": ["activeTab", "scripting", "nativeMessaging"],
   "background": { "service_worker": "background.js" },
   "action": {
     "default_title": "Pick an element for Claude Code",
