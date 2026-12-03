@@ -23,7 +23,7 @@ No more “the button at the top right, no, the other one”.
 
 ## Requirements
 
-- Chrome, Edge, Brave, Arc, Vivaldi, Chromium, or Firefox 128 or newer
+- Chrome, Edge, Brave, Arc, Vivaldi, Chromium, or Firefox 128 or newer, on macOS, Windows or Linux
 - Nothing else: no Node, no install script, nothing running in the background
 - [Claude Code](https://claude.com/claude-code), or any other assistant you paste into
 
@@ -74,7 +74,7 @@ For regular Firefox, the zip can be signed as an unlisted add-on on [addons.mozi
 
 ### 1. Start the picker
 
-Press **⌘ ⇧ E** (Mac) or **Ctrl ⇧ E** (Linux), or click the toolbar icon. (To change the shortcut: `chrome://extensions/shortcuts` in Chromium browsers; in Firefox `about:addons` → gear → **Manage Extension Shortcuts**.) The icon turns blue while the picker is on, and a panel opens in the bottom right corner.
+Press **⌘ ⇧ E** (Mac) or **Ctrl ⇧ E** (Windows, Linux), or click the toolbar icon. (To change the shortcut: `chrome://extensions/shortcuts` in Chromium browsers; in Firefox `about:addons` → gear → **Manage Extension Shortcuts**.) The icon turns blue while the picker is on, and a panel opens in the bottom right corner.
 
 ### 2. Pick elements
 
