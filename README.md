@@ -18,6 +18,7 @@ No more “the button at the top right, no, the other one”.
 - [Uninstall](#uninstall)
 - [Troubleshooting](#troubleshooting)
 - [Development](#development)
+- [License](#license)
 
 ## Requirements
 
@@ -190,3 +191,7 @@ Browser tab ──► picker.js ──► background.js ──► host/host.mjs 
 - `extension/background.js` — element screenshots and native messaging (service worker in Chromium, event page in Firefox; uses `browser.*` where available, else `chrome.*`)
 - `host/host.mjs` — native messaging host: saves screenshots and the detail file
 - `install.mjs` — install and uninstall, for Chromium browsers and Firefox
+
+## License
+
+[MIT](LICENSE)
