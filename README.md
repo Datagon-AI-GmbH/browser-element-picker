@@ -29,23 +29,29 @@ No more “the button at the top right, no, the other one”.
 
 ## Install (one time, ~1 minute)
 
-### 1. Get the code
+### 1. Download the extension
+
+**[⬇ Download browser-element-picker.zip](https://github.com/Datagon-AI-GmbH/browser-element-picker/releases/latest/download/browser-element-picker.zip)** (latest release) and unzip it. You get a folder `browser-element-picker` with a `manifest.json` inside.
+
+Move that folder somewhere it can stay, e.g. your home folder: the browser loads the extension from it, so don’t delete it afterwards.
+
+<details>
+<summary>Prefer git?</summary>
 
 ```sh
 git clone https://github.com/Datagon-AI-GmbH/browser-element-picker.git
 ```
 
-Or download it as a ZIP (green **Code** button → **Download ZIP**) and unpack it. Keep the folder: the browser loads the extension from it.
+Then use the `extension/` folder of the clone wherever this guide says “the unzipped folder”. To update, `git pull` and reload the extension.
+</details>
 
 ### 2. Load it into your browser
-
-The same `extension/` folder works in all supported browsers.
 
 #### Chrome, Edge, Brave, Arc, Vivaldi
 
 1. Open the extensions page: `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`)
 2. Turn on **Developer mode**
-3. Click **Load unpacked** and select the `extension/` folder of this repo
+3. Click **Load unpacked** and select the unzipped `browser-element-picker` folder
 4. Click the puzzle icon in the toolbar and **pin** “Browser Element Picker”. Its arrow icon then sits right next to the puzzle icon, top right:
 
 ![The Browser Element Picker arrow icon pinned in the toolbar, left of the puzzle icon](docs/images/0-toolbar.png)
@@ -57,7 +63,7 @@ Firefox only installs signed add-ons permanently. There are two ways:
 **Quick (until Firefox restarts):**
 
 1. Open `about:debugging#/runtime/this-firefox`
-2. Click **Load Temporary Add-on…** and select `extension/manifest.json`
+2. Click **Load Temporary Add-on…** and select the `manifest.json` in the unzipped folder (or simply the downloaded zip)
 3. Click the puzzle icon in the toolbar, then the gear next to “Browser Element Picker” → **Pin to Toolbar**
 
 Firefox removes temporary add-ons when it quits, so repeat this after a restart.
@@ -65,10 +71,9 @@ Firefox removes temporary add-ons when it quits, so repeat this after a restart.
 **Permanent:** use [Firefox Developer Edition](https://www.mozilla.org/firefox/developer/) or Nightly, which can install unsigned add-ons:
 
 1. In `about:config`, set `xpinstall.signatures.required` to `false`
-2. Run `node tools/pack.mjs` (needs Node; creates `dist/browser-element-picker-<version>.zip`)
-3. In `about:addons`, click the gear → **Install Add-on From File…** and select that zip
+2. In `about:addons`, click the gear → **Install Add-on From File…** and select the downloaded `browser-element-picker.zip`
 
-For regular Firefox, the zip can be signed as an unlisted add-on on [addons.mozilla.org](https://addons.mozilla.org/developers/) and then installed the same way.
+For regular Firefox, the same zip can be signed as an unlisted add-on on [addons.mozilla.org](https://addons.mozilla.org/developers/) and then installed the same way.
 
 ## How to use
 
@@ -163,14 +168,16 @@ Remove the extension in the browser (`chrome://extensions`, or `about:addons` in
 | Firefox: the add-on is gone | Temporary add-ons are removed when Firefox quits. Load it again, or install it permanently (see [Firefox](#firefox)) |
 | A screenshot is missing | The element must be visible in the viewport when you copy. Scroll it into view first |
 
-**Updating from a version before 0.3** (which needed `node install.mjs`): pull, reload the extension, and run `node tools/remove-old-install.mjs` once. It removes the native host and the Claude Code hook that older versions installed.
+**Updating:** download the new zip, replace the contents of your folder with it, and click the reload arrow on the extension in `chrome://extensions` (Firefox: load it again).
+
+**Updating from a version before 0.3** (which needed `node install.mjs`): additionally run `node tools/remove-old-install.mjs` once from a clone of the repo. It removes the native host and the Claude Code hook that older versions installed.
 
 ## Development
 
 ```sh
 open test/demo.html           # React demo page to try the picker on
 node tools/make-icons.mjs     # regenerate the toolbar icons
-node tools/pack.mjs           # zip the extension into dist/ (for Firefox signing or stores)
+node tools/pack.mjs           # zip the extension into dist/browser-element-picker.zip (release asset, Firefox signing, stores)
 ```
 
 How it fits together:
