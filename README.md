@@ -11,9 +11,10 @@ No more “the button at the top right, no, the other one”.
 ## Contents
 
 - [Requirements](#requirements)
-- [Install (one time, ~2 minutes)](#install-one-time-2-minutes)
+- [Install (one time, ~1 minute)](#install-one-time-1-minute)
 - [How to use](#how-to-use)
 - [What gets copied](#what-gets-copied)
+- [Where the files go](#where-the-files-go)
 - [Privacy](#privacy)
 - [Uninstall](#uninstall)
 - [Troubleshooting](#troubleshooting)
@@ -22,26 +23,21 @@ No more “the button at the top right, no, the other one”.
 
 ## Requirements
 
-- macOS or Linux
-- Node.js 18 or newer
 - Chrome, Edge, Brave, Arc, Vivaldi, Chromium, or Firefox 128 or newer
+- Nothing else: no Node, no install script, nothing running in the background
 - [Claude Code](https://claude.com/claude-code), or any other assistant you paste into
 
-## Install (one time, ~2 minutes)
+## Install (one time, ~1 minute)
 
-### 1. Clone and run the installer
+### 1. Get the code
 
 ```sh
 git clone https://github.com/Datagon-AI-GmbH/browser-element-picker.git
-cd browser-element-picker
-node install.mjs
 ```
 
-The installer registers a small native messaging host with every supported browser it finds (Chromium-based ones and Firefox). The extension uses it to save element screenshots to disk, so the copied text can point at them and Claude can open them.
+Or download it as a ZIP (green **Code** button → **Download ZIP**) and unpack it. Keep the folder: the browser loads the extension from it.
 
-> **Keep the folder where it is.** The host points at an absolute path in this folder. If you move it, run `node install.mjs` again.
-
-### 2. Load the extension
+### 2. Load it into your browser
 
 The same `extension/` folder works in all supported browsers.
 
@@ -69,7 +65,7 @@ Firefox removes temporary add-ons when it quits, so repeat this after a restart.
 **Permanent:** use [Firefox Developer Edition](https://www.mozilla.org/firefox/developer/) or Nightly, which can install unsigned add-ons:
 
 1. In `about:config`, set `xpinstall.signatures.required` to `false`
-2. Run `node tools/pack.mjs` (creates `dist/browser-element-picker-<version>.zip`)
+2. Run `node tools/pack.mjs` (needs Node; creates `dist/browser-element-picker-<version>.zip`)
 3. In `about:addons`, click the gear → **Install Add-on From File…** and select that zip
 
 For regular Firefox, the zip can be signed as an unlisted add-on on [addons.mozilla.org](https://addons.mozilla.org/developers/) and then installed the same way.
@@ -130,48 +126,48 @@ Selector: div:nth-of-type(2) > button[data-testid="save-Tolerance"]
 React components: SaveButton < PropertyRow < SettingsCard
 Source: src/SettingsCard.jsx:25 (line is from the dev bundle, approximate)
 HTML: <button class="primary" data-testid="save-Tolerance">
-Screenshot: ~/.browser-element-picker/screenshots/1764500000000-ab12cd34-1.png
+Screenshot: ~/Downloads/browser-element-picker/1764500000000-ab12cd34-1.png
 
 Element 2: <h2> "Settings"
 Selector: div > h2
 React components: SettingsCard
 Source: src/SettingsCard.jsx:31 (line is from the dev bundle, approximate)
 HTML: <h2>
-Screenshot: ~/.browser-element-picker/screenshots/1764500000000-ab12cd34-2.png
+Screenshot: ~/Downloads/browser-element-picker/1764500000000-ab12cd34-2.png
 
-Details (styles, full HTML): ~/.browser-element-picker/copied/1764500000000-ab12cd34.json
+Details (styles, full HTML): ~/Downloads/browser-element-picker/1764500000000-ab12cd34.json
 ```
 
 Component names and source hints come from React and Vue dev builds. On production builds and plain HTML you still get selector, HTML, text and screenshot.
 
+## Where the files go
+
+Screenshots and the detail file are saved with the browser’s own download function into **`browser-element-picker/` inside your download folder** (usually `~/Downloads/browser-element-picker/`). They are removed from the browser’s download list right away, so they don’t clutter it; the files stay. Delete the folder whenever you like.
+
 ## Privacy
 
-Everything stays on your machine. Screenshots and detail files live in `~/.browser-element-picker/` (readable only by you) and are deleted automatically after 7 days. The extension only runs on a tab when you start it there, and nothing is sent to any server. What leaves your machine is only what you paste somewhere yourself.
+Everything stays on your machine. The extension only runs on a tab when you start it there, and nothing is sent to any server. What leaves your machine is only what you paste somewhere yourself.
 
 ## Uninstall
 
-```sh
-node install.mjs --remove
-```
-
-This removes the native host from all browsers. Then remove the extension in the browser (`chrome://extensions`, or `about:addons` in Firefox), and delete `~/.browser-element-picker/` if you like.
+Remove the extension in the browser (`chrome://extensions`, or `about:addons` in Firefox) and delete `browser-element-picker/` from your download folder.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Panel says **Copied, but without screenshots** | The native host isn’t reachable. Run `node install.mjs` again (with the browser installed), then reload the extension |
+| Panel says **Copied, but without screenshots** | The browser could not save the files; the panel shows why. Check that downloads are allowed and that the download folder is writable |
+| The browser asks where to save each file | Turn off “Ask where to save each file” in the browser’s download settings |
+| Claude Code can’t read the screenshot | On macOS, allow your terminal app to access the Downloads folder (System Settings → Privacy & Security → Files and Folders) |
 | Nothing happens on ⌘⇧E | The picker can’t run on browser pages (`chrome://`, `about:`) or the add-on stores. Check whether another extension or the browser uses the shortcut, and change it (see [Start the picker](#1-start-the-picker)) |
 | Firefox: the add-on is gone | Temporary add-ons are removed when Firefox quits. Load it again, or install it permanently (see [Firefox](#firefox)) |
-| Broken after a Node update (nvm, fnm, mise …) | Run `node install.mjs` again so it points at the current Node |
 | A screenshot is missing | The element must be visible in the viewport when you copy. Scroll it into view first |
 
-**Updating from “Claude Element Picker”:** pull, run `node install.mjs` once and reload the extension. The installer replaces the old native host and removes the Claude Code hook that early versions added to `~/.claude/settings.json` (a backup is saved as `settings.json.bak-element-picker`). The old data folder `~/.claude-picker/` can be deleted.
+**Updating from a version before 0.3** (which needed `node install.mjs`): pull, reload the extension, and run `node tools/remove-old-install.mjs` once. It removes the native host and the Claude Code hook that older versions installed.
 
 ## Development
 
 ```sh
-node --test test/            # tests for the native host
 open test/demo.html           # React demo page to try the picker on
 node tools/make-icons.mjs     # regenerate the toolbar icons
 node tools/pack.mjs           # zip the extension into dist/ (for Firefox signing or stores)
@@ -180,17 +176,15 @@ node tools/pack.mjs           # zip the extension into dist/ (for Firefox signin
 How it fits together:
 
 ```text
-Browser tab ──► picker.js ──► background.js ──► host/host.mjs ──► ~/.browser-element-picker/
-                  │            (screenshots)    (native messaging)  screenshots + details
+Browser tab ──► picker.js ──► background.js ──► downloads API ──► ~/Downloads/browser-element-picker/
+                  │            (screenshots)                       screenshots + details
                   ▼
               clipboard text with the file paths ──► paste into Claude Code
 ```
 
 - `extension/picker.js` — picker UI, element description, selector building, clipboard text
 - `extension/page-probe.js` — runs in the page to read React/Vue component names and source locations
-- `extension/background.js` — element screenshots and native messaging (service worker in Chromium, event page in Firefox; uses `browser.*` where available, else `chrome.*`)
-- `host/host.mjs` — native messaging host: saves screenshots and the detail file
-- `install.mjs` — install and uninstall, for Chromium browsers and Firefox
+- `extension/background.js` — element screenshots, saving them with the downloads API (service worker in Chromium, event page in Firefox; uses `browser.*` where available, else `chrome.*`)
 
 ## License
 

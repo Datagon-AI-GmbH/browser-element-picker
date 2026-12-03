@@ -1,6 +1,6 @@
 // Content script (isolated world), injected on demand. Hover highlights an
 // element, click selects it, Copy puts a description for Claude Code on the
-// clipboard (with paths to screenshots the native host saved). Injecting it
+// clipboard (with paths to the screenshots it saved). Injecting it
 // again toggles it off.
 (() => {
   if (window.__elementPicker) {
@@ -317,7 +317,7 @@
 
   /**
    * Hands the selection to the background worker, which screenshots each element
-   * and has the native host save them, so their paths can go into the clipboard text.
+   * and saves them to the download folder, so their paths can go into the clipboard text.
    */
   async function store(note) {
     // Fresh geometry, and no picker UI in the screenshot.
@@ -365,7 +365,7 @@
     if (busy || selected.length === 0) return;
     busy = true;
     const note = root.querySelector('.note').value.trim();
-    // Without the native host there is no screenshot, the text is still worth copying.
+    // If saving fails there are no screenshots, the text is still worth copying.
     const stored = await store(note);
     busy = false;
     try {
@@ -373,7 +373,7 @@
       if (stored?.ok) {
         stop(); // closing is the confirmation
       } else {
-        message('Copied, but without screenshots: run "node install.mjs" and reload the extension.', 'err');
+        message(`Copied, but without screenshots: ${stored?.error || 'saving failed'}`, 'err');
         setTimeout(stop, 4000);
       }
     } catch (err) {

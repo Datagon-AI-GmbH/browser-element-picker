@@ -1,9 +1,10 @@
 // Background (service worker in Chromium, event page in Firefox): injects the
-// picker on demand, takes element screenshots and has the native host save them,
-// so the copied text can point at the files.
+// picker on demand, takes element screenshots and saves them with the downloads
+// API, so the copied text can point at the files.
 // Firefox has the promise-based `browser`, Chromium only `chrome`.
 const ext = globalThis.browser ?? globalThis.chrome;
-const NATIVE_HOST = 'com.browser_element_picker.host';
+const FOLDER = 'browser-element-picker'; // inside the browser's download folder
+const DOWNLOAD_TIMEOUT = 10000;
 const MAX_SHOT_EDGE = 1400;
 
 async function togglePicker(tab) {
@@ -24,11 +25,6 @@ async function togglePicker(tab) {
 // The keyboard shortcut is bound to _execute_action, so it lands here too.
 ext.action.onClicked.addListener(togglePicker);
 
-async function native(message) {
-  const response = await ext.runtime.sendNativeMessage(NATIVE_HOST, message);
-  if (!response?.ok) throw new Error(response?.error || 'Native host error');
-  return response;
-}
 
 async function toBase64(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -62,30 +58,84 @@ async function captureElements(windowId, rects, viewportWidth) {
     const shrink = Math.min(1, MAX_SHOT_EDGE / sw, MAX_SHOT_EDGE / sh);
     const canvas = new OffscreenCanvas(Math.max(1, Math.round(sw * shrink)), Math.max(1, Math.round(sh * shrink)));
     canvas.getContext('2d').drawImage(bitmap, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-    shots.push(await toBase64(await canvas.convertToBlob({ type: 'image/png' })));
+    shots.push(await canvas.convertToBlob({ type: 'image/png' }));
   }
   bitmap.close();
   return shots;
 }
 
-/** Saves screenshots and details through the native host and returns the file paths. */
+/** Resolves with the absolute path once the download is on disk. */
+function whenDownloaded(id) {
+  return new Promise((resolve, reject) => {
+    let timer = null;
+    const finish = (error, file) => {
+      clearTimeout(timer);
+      ext.downloads.onChanged.removeListener(onChanged);
+      if (error) reject(error);
+      else resolve(file);
+    };
+    const check = async () => {
+      const [item] = await ext.downloads.search({ id });
+      if (item?.state === 'complete') finish(null, item.filename);
+      else if (item?.state === 'interrupted') finish(new Error(`Download failed: ${item.error || 'interrupted'}`));
+    };
+    const onChanged = (delta) => {
+      if (delta.id === id && delta.state) check();
+    };
+    ext.downloads.onChanged.addListener(onChanged);
+    timer = setTimeout(() => finish(new Error('Download timed out')), DOWNLOAD_TIMEOUT);
+    check();
+  });
+}
+
+/**
+ * Writes a blob to <downloads>/browser-element-picker/<name> and returns its path.
+ * The entry is then erased from the browser's download list; the file stays.
+ */
+async function save(blob, name) {
+  // Firefox's event page has object URLs; Chromium's service worker does not.
+  const objectUrl = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : null;
+  const url = objectUrl || `data:${blob.type};base64,${await toBase64(blob)}`;
+  try {
+    const id = await ext.downloads.download({
+      url,
+      filename: `${FOLDER}/${name}`,
+      saveAs: false,
+      conflictAction: 'uniquify',
+    });
+    const file = await whenDownloaded(id);
+    await ext.downloads.erase({ id }).catch(() => {});
+    return file;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+  }
+}
+
+/** Saves the element screenshots and a detail file, and returns their paths. */
 async function handleStore(message, sender) {
+  const id = `${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
   let shots = [];
   let screenshotError = null;
   try {
     shots = await captureElements(sender.tab.windowId, message.rects || [], message.viewport.width);
   } catch (err) {
-    screenshotError = String(err?.message || err); // the selection is still worth sending
+    screenshotError = String(err?.message || err); // the selection is still worth copying
   }
-  const items = message.items.map((item, index) => ({ ...item, screenshot: shots[index] || undefined }));
-  const result = await native({
-    type: 'store',
-    note: message.note,
-    page: message.page,
-    viewport: message.viewport,
-    items,
-  });
-  return { ok: true, id: result.id, file: result.file, screenshots: result.screenshots, screenshotError };
+  const screenshots = [];
+  for (const [index, shot] of message.items.entries()) {
+    screenshots.push(shots[index] ? await save(shots[index], `${id}-${index + 1}.png`) : null);
+  }
+  const details = {
+    id,
+    createdAt: Date.now(),
+    page: message.page || {},
+    viewport: message.viewport || null,
+    note: typeof message.note === 'string' ? message.note : '',
+    items: message.items.map((item, index) => ({ ...item, screenshotPath: screenshots[index] || undefined })),
+  };
+  const json = new Blob([JSON.stringify(details, null, 2)], { type: 'application/json' });
+  const file = await save(json, `${id}.json`);
+  return { ok: true, id, file, screenshots, screenshotError };
 }
 
 const iconSet = (prefix) =>
