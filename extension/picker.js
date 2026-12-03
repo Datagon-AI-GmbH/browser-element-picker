@@ -218,7 +218,7 @@
 
     const panel = el('div', { className: 'panel' }, [
       el('div', { className: 'head' }, [
-        el('span', { textContent: 'Copy for Claude Code' }),
+        el('span', { textContent: 'Pick elements' }),
         el('span', { className: 'hint', textContent: 'Esc closes · ↑ parent element' }),
       ]),
       el('div', { className: 'chips' }),
