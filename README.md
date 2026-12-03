@@ -1,6 +1,6 @@
-# Claude Element Picker
+# Browser Element Picker
 
-**Point at the thing you mean.** A Chrome extension that lets you click elements on any web page and copy a precise description of them for **Claude Code**: CSS selector, HTML snippet, React/Vue component names, a source hint, a screenshot and your note. Paste it into Claude Code and it knows exactly which element you mean and where it lives in the code.
+**Point at the thing you mean.** A browser extension for **Chrome, Firefox, Edge, Brave, Arc and Vivaldi** that lets you click elements on any web page and copy a precise description of them for **Claude Code**: CSS selector, HTML snippet, React/Vue component names, a source hint, a screenshot and your note. Paste it into Claude Code and it knows exactly which element you mean and where it lives in the code.
 
 No more “the button at the top right, no, the other one”.
 
@@ -23,7 +23,7 @@ No more “the button at the top right, no, the other one”.
 
 - macOS or Linux
 - Node.js 18 or newer
-- Chrome, or another Chromium browser (Chromium, Brave, Edge, Arc)
+- Chrome, Edge, Brave, Arc, Vivaldi, Chromium, or Firefox 128 or newer
 - [Claude Code](https://claude.com/claude-code), or any other assistant you paste into
 
 ## Install (one time, ~2 minutes)
@@ -31,29 +31,53 @@ No more “the button at the top right, no, the other one”.
 ### 1. Clone and run the installer
 
 ```sh
-git clone https://github.com/Datagon-AI-GmbH/claude-element-picker.git
-cd claude-element-picker
+git clone https://github.com/Datagon-AI-GmbH/browser-element-picker.git
+cd browser-element-picker
 node install.mjs
 ```
 
-The installer registers a small native messaging host with every Chromium browser it finds. The extension uses it to save element screenshots to disk, so the copied text can point at them and Claude can open them.
+The installer registers a small native messaging host with every supported browser it finds (Chromium-based ones and Firefox). The extension uses it to save element screenshots to disk, so the copied text can point at them and Claude can open them.
 
 > **Keep the folder where it is.** The host points at an absolute path in this folder. If you move it, run `node install.mjs` again.
 
-### 2. Load the extension in Chrome
+### 2. Load the extension
 
-1. Open `chrome://extensions`
-2. Turn on **Developer mode** (toggle in the top right)
+The same `extension/` folder works in all supported browsers.
+
+#### Chrome, Edge, Brave, Arc, Vivaldi
+
+1. Open the extensions page: `chrome://extensions` (Edge: `edge://extensions`, Brave: `brave://extensions`)
+2. Turn on **Developer mode**
 3. Click **Load unpacked** and select the `extension/` folder of this repo
-4. Click the puzzle icon in the toolbar and **pin** “Claude Element Picker”. Its arrow icon then sits right next to the puzzle icon, top right:
+4. Click the puzzle icon in the toolbar and **pin** “Browser Element Picker”. Its arrow icon then sits right next to the puzzle icon, top right:
 
-![The Claude Element Picker arrow icon pinned in the Chrome toolbar, left of the puzzle icon](docs/images/0-toolbar.png)
+![The Browser Element Picker arrow icon pinned in the toolbar, left of the puzzle icon](docs/images/0-toolbar.png)
+
+#### Firefox
+
+Firefox only installs signed add-ons permanently. There are two ways:
+
+**Quick (until Firefox restarts):**
+
+1. Open `about:debugging#/runtime/this-firefox`
+2. Click **Load Temporary Add-on…** and select `extension/manifest.json`
+3. Click the puzzle icon in the toolbar, then the gear next to “Browser Element Picker” → **Pin to Toolbar**
+
+Firefox removes temporary add-ons when it quits, so repeat this after a restart.
+
+**Permanent:** use [Firefox Developer Edition](https://www.mozilla.org/firefox/developer/) or Nightly, which can install unsigned add-ons:
+
+1. In `about:config`, set `xpinstall.signatures.required` to `false`
+2. Run `node tools/pack.mjs` (creates `dist/browser-element-picker-<version>.zip`)
+3. In `about:addons`, click the gear → **Install Add-on From File…** and select that zip
+
+For regular Firefox, the zip can be signed as an unlisted add-on on [addons.mozilla.org](https://addons.mozilla.org/developers/) and then installed the same way.
 
 ## How to use
 
 ### 1. Start the picker
 
-Press **⌘ ⇧ E** (Mac) or **Ctrl ⇧ E** (Linux), or click the toolbar icon. The icon turns blue while the picker is on, and a panel opens in the bottom right corner.
+Press **⌘ ⇧ E** (Mac) or **Ctrl ⇧ E** (Linux), or click the toolbar icon. (To change the shortcut: `chrome://extensions/shortcuts` in Chromium browsers; in Firefox `about:addons` → gear → **Manage Extension Shortcuts**.) The icon turns blue while the picker is on, and a panel opens in the bottom right corner.
 
 ### 2. Pick elements
 
@@ -105,23 +129,23 @@ Selector: div:nth-of-type(2) > button[data-testid="save-Tolerance"]
 React components: SaveButton < PropertyRow < SettingsCard
 Source: src/SettingsCard.jsx:25 (line is from the dev bundle, approximate)
 HTML: <button class="primary" data-testid="save-Tolerance">
-Screenshot: ~/.claude-picker/screenshots/1764500000000-ab12cd34-1.png
+Screenshot: ~/.browser-element-picker/screenshots/1764500000000-ab12cd34-1.png
 
 Element 2: <h2> "Settings"
 Selector: div > h2
 React components: SettingsCard
 Source: src/SettingsCard.jsx:31 (line is from the dev bundle, approximate)
 HTML: <h2>
-Screenshot: ~/.claude-picker/screenshots/1764500000000-ab12cd34-2.png
+Screenshot: ~/.browser-element-picker/screenshots/1764500000000-ab12cd34-2.png
 
-Details (styles, full HTML): ~/.claude-picker/copied/1764500000000-ab12cd34.json
+Details (styles, full HTML): ~/.browser-element-picker/copied/1764500000000-ab12cd34.json
 ```
 
 Component names and source hints come from React and Vue dev builds. On production builds and plain HTML you still get selector, HTML, text and screenshot.
 
 ## Privacy
 
-Everything stays on your machine. Screenshots and detail files live in `~/.claude-picker/` (readable only by you) and are deleted automatically after 7 days. The extension only runs on a tab when you start it there, and nothing is sent to any server. What leaves your machine is only what you paste somewhere yourself.
+Everything stays on your machine. Screenshots and detail files live in `~/.browser-element-picker/` (readable only by you) and are deleted automatically after 7 days. The extension only runs on a tab when you start it there, and nothing is sent to any server. What leaves your machine is only what you paste somewhere yourself.
 
 ## Uninstall
 
@@ -129,18 +153,19 @@ Everything stays on your machine. Screenshots and detail files live in `~/.claud
 node install.mjs --remove
 ```
 
-This removes the native host. Then remove the extension in `chrome://extensions`, and delete `~/.claude-picker/` if you like.
+This removes the native host from all browsers. Then remove the extension in the browser (`chrome://extensions`, or `about:addons` in Firefox), and delete `~/.browser-element-picker/` if you like.
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
-| Panel says **Copied, but without screenshots** | The native host isn’t reachable. Run `node install.mjs` again, then reload the extension in `chrome://extensions` |
-| Nothing happens on ⌘⇧E | The picker can’t run on `chrome://` pages or the Chrome Web Store. Check the shortcut under `chrome://extensions/shortcuts` |
+| Panel says **Copied, but without screenshots** | The native host isn’t reachable. Run `node install.mjs` again (with the browser installed), then reload the extension |
+| Nothing happens on ⌘⇧E | The picker can’t run on browser pages (`chrome://`, `about:`) or the add-on stores. Check whether another extension or the browser uses the shortcut, and change it (see [Start the picker](#1-start-the-picker)) |
+| Firefox: the add-on is gone | Temporary add-ons are removed when Firefox quits. Load it again, or install it permanently (see [Firefox](#firefox)) |
 | Broken after a Node update (nvm, fnm, mise …) | Run `node install.mjs` again so it points at the current Node |
 | A screenshot is missing | The element must be visible in the viewport when you copy. Scroll it into view first |
 
-**Updating from an earlier version** that had a “Send” button: run `node install.mjs` once. It removes the old Claude Code hook from `~/.claude/settings.json` (a backup is saved as `settings.json.bak-element-picker`).
+**Updating from “Claude Element Picker”:** pull, run `node install.mjs` once and reload the extension. The installer replaces the old native host and removes the Claude Code hook that early versions added to `~/.claude/settings.json` (a backup is saved as `settings.json.bak-element-picker`). The old data folder `~/.claude-picker/` can be deleted.
 
 ## Development
 
@@ -148,12 +173,13 @@ This removes the native host. Then remove the extension in `chrome://extensions`
 node --test test/            # tests for the native host
 open test/demo.html           # React demo page to try the picker on
 node tools/make-icons.mjs     # regenerate the toolbar icons
+node tools/pack.mjs           # zip the extension into dist/ (for Firefox signing or stores)
 ```
 
 How it fits together:
 
 ```text
-Chrome tab ──► picker.js ──► background.js ──► host/host.mjs ──► ~/.claude-picker/
+Browser tab ──► picker.js ──► background.js ──► host/host.mjs ──► ~/.browser-element-picker/
                   │            (screenshots)    (native messaging)  screenshots + details
                   ▼
               clipboard text with the file paths ──► paste into Claude Code
@@ -161,6 +187,6 @@ Chrome tab ──► picker.js ──► background.js ──► host/host.mjs �
 
 - `extension/picker.js` — picker UI, element description, selector building, clipboard text
 - `extension/page-probe.js` — runs in the page to read React/Vue component names and source locations
-- `extension/background.js` — element screenshots and native messaging
+- `extension/background.js` — element screenshots and native messaging (service worker in Chromium, event page in Firefox; uses `browser.*` where available, else `chrome.*`)
 - `host/host.mjs` — native messaging host: saves screenshots and the detail file
-- `install.mjs` — install and uninstall
+- `install.mjs` — install and uninstall, for Chromium browsers and Firefox

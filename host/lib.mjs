@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const HOME = process.env.CLAUDE_PICKER_HOME || path.join(os.homedir(), '.claude-picker');
+export const HOME = process.env.ELEMENT_PICKER_HOME || path.join(os.homedir(), '.browser-element-picker');
 export const SHOTS = path.join(HOME, 'screenshots');
 export const COPIED = path.join(HOME, 'copied'); // detail files behind clipboard copies
 

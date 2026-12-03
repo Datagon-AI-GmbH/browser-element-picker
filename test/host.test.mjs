@@ -9,8 +9,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'claude-picker-test-'));
-const env = { ...process.env, CLAUDE_PICKER_HOME: path.join(tmp, 'home') };
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'element-picker-test-'));
+const env = { ...process.env, ELEMENT_PICKER_HOME: path.join(tmp, 'home') };
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex').toString('base64');
 
 /** Speak Chrome's native messaging framing to the host. */
@@ -62,7 +62,7 @@ test('files are readable only by the user', async () => {
 });
 
 test('old files are pruned', async () => {
-  const shots = path.join(env.CLAUDE_PICKER_HOME, 'screenshots');
+  const shots = path.join(env.ELEMENT_PICKER_HOME, 'screenshots');
   fs.mkdirSync(shots, { recursive: true });
   const stale = path.join(shots, 'stale.png');
   fs.writeFileSync(stale, 'x');

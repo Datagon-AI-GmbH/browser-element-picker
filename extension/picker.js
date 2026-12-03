@@ -3,11 +3,13 @@
 // clipboard (with paths to screenshots the native host saved). Injecting it
 // again toggles it off.
 (() => {
-  if (window.__claudePicker) {
-    window.__claudePicker.toggle();
+  if (window.__elementPicker) {
+    window.__elementPicker.toggle();
     return;
   }
 
+  // Firefox has the promise-based `browser`, Chromium only `chrome`.
+  const ext = globalThis.browser ?? globalThis.chrome;
   const ACCENT = '#d97757'; // panel
   const BLUE = '#3b82f6'; // highlight on the page
   const TAG_HEIGHT = 26;
@@ -77,15 +79,15 @@
   // Ask the main-world probe for framework info (see page-probe.js).
   function probeFramework(el) {
     try {
-      el.setAttribute('data-claude-probe', '1');
-      document.dispatchEvent(new CustomEvent('claude-picker-probe'));
-      const raw = el.getAttribute('data-claude-probe-result');
+      el.setAttribute('data-element-picker-probe', '1');
+      document.dispatchEvent(new CustomEvent('element-picker-probe'));
+      const raw = el.getAttribute('data-element-picker-probe-result');
       return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     } finally {
-      el.removeAttribute('data-claude-probe');
-      el.removeAttribute('data-claude-probe-result');
+      el.removeAttribute('data-element-picker-probe');
+      el.removeAttribute('data-element-picker-probe-result');
     }
   }
 
@@ -93,7 +95,7 @@
   function snippet(el) {
     const attrs = [];
     for (const attr of Array.from(el.attributes)) {
-      if (attr.name === 'style' || attr.name.startsWith('data-claude-probe')) continue;
+      if (attr.name === 'style' || attr.name.startsWith('data-element-picker-probe')) continue;
       attrs.push(`${attr.name}="${clip(attr.value, attr.name === 'class' ? 160 : 60)}"`);
       if (attrs.length >= 8) break;
     }
@@ -108,7 +110,7 @@
     const framework = probeFramework(el); // first: it must not see our own attributes in the HTML
     const attributes = {};
     for (const attr of Array.from(el.attributes).slice(0, 25)) {
-      if (attr.name === 'style' || attr.name.startsWith('data-claude-probe')) continue;
+      if (attr.name === 'style' || attr.name.startsWith('data-element-picker-probe')) continue;
       attributes[attr.name] = clip(attr.value, 200);
     }
     const computed = getComputedStyle(el);
@@ -204,7 +206,7 @@
   }
 
   function buildUi() {
-    host = document.createElement('claude-element-picker');
+    host = document.createElement('browser-element-picker');
     root = host.attachShadow({ mode: 'closed' });
     root.append(el('style', { textContent: CSS_TEXT }));
     root.append(el('div', { className: 'boxes' }));
@@ -277,7 +279,7 @@
   // Lets the toolbar icon show whether the picker is on in this tab.
   function reportState() {
     try {
-      chrome.runtime.sendMessage({ type: 'state', active }).catch(() => {});
+      ext.runtime.sendMessage({ type: 'state', active }).catch(() => {});
     } catch {
       // extension was reloaded; nothing to tell
     }
@@ -331,7 +333,7 @@
     host.style.display = 'none';
     await nextFrame();
     await nextFrame();
-    const response = await chrome.runtime
+    const response = await ext.runtime
       .sendMessage({
         type: 'store',
         note,
@@ -517,6 +519,6 @@
     selected = [];
   }
 
-  window.__claudePicker = { toggle: () => (active ? stop() : start()) };
+  window.__elementPicker = { toggle: () => (active ? stop() : start()) };
   start();
 })();

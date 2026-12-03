@@ -1,10 +1,10 @@
 // Runs in the page's own JS world. Framework internals (React fibers, Vue
 // instances) hang off DOM nodes as JS properties that the isolated content
 // script cannot see, so the picker asks this script through a DOM event:
-// it marks the element with data-claude-probe and reads data-claude-probe-result.
+// it marks the element with data-element-picker-probe and reads data-element-picker-probe-result.
 (() => {
-  if (window.__claudePickerProbe) return;
-  window.__claudePickerProbe = true;
+  if (window.__elementPickerProbe) return;
+  window.__elementPickerProbe = true;
 
   const MAX_COMPONENTS = 6;
   // Router, boundary and provider wrappers are never the component the user means.
@@ -101,16 +101,16 @@
   }
 
   document.addEventListener(
-    'claude-picker-probe',
+    'element-picker-probe',
     () => {
-      for (const el of document.querySelectorAll('[data-claude-probe]')) {
+      for (const el of document.querySelectorAll('[data-element-picker-probe]')) {
         let result = null;
         try {
           result = probeReact(el) || probeVue(el);
         } catch {
           result = null;
         }
-        el.setAttribute('data-claude-probe-result', JSON.stringify(result));
+        el.setAttribute('data-element-picker-probe-result', JSON.stringify(result));
       }
     },
     true,

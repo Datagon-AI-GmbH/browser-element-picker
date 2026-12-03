@@ -1,20 +1,53 @@
 {
   "manifest_version": 3,
-  "name": "Claude Element Picker",
-  "version": "0.1.0",
-  "description": "Click elements on a page and copy them, with screenshots, for Claude Code.",
+  "name": "Browser Element Picker",
+  "version": "0.2.0",
+  "description": "Click elements on a page and copy a precise description of them, with screenshots, for Claude Code.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1msDs/LJLe9qvlz9Lyn7gJ+JBVbJwHyBnYE2MpzWti7uO+fWis73r7hNxJxVX6VAlHvTOiVtvacUS1UIKTnu00tN80JNTfc9R6n/50IR4mxFGAlSCn13qq2fmFdp4q4OlxqUeJMxfVCYwE5WL/RN6ShJC5VeDjkJWv3f/iDr688voTY0OALcFObgnUZ8XLdPzZqKqSZScJfISFd28FBpd/dvQp6xFisZYpLj+hQIZLnmblKTLZ+6YoE+D2QEBTvBGUxxIJn49/Qx533tyb8JIsak4PNfjeWSFpMcZF7hUubnfzLiIpuNG8ob0cv3SCM1xlAE/HKHGID0TIrdldXpIQIDAQAB",
-  "permissions": ["activeTab", "scripting", "nativeMessaging"],
-  "background": { "service_worker": "background.js" },
-  "action": {
-    "default_title": "Pick an element for Claude Code",
-    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "nativeMessaging"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": [
+      "background.js"
+    ]
   },
-  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": {
+    "default_title": "Pick elements",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
   "commands": {
     "_execute_action": {
-      "suggested_key": { "default": "Ctrl+Shift+E", "mac": "Command+Shift+E" },
+      "suggested_key": {
+        "default": "Ctrl+Shift+E",
+        "mac": "Command+Shift+E"
+      },
       "description": "Toggle element picking"
+    }
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "browser-element-picker@datagon-ai",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   }
 }

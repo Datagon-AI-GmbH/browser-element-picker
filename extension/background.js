@@ -1,34 +1,33 @@
-// Service worker: injects the picker on demand, takes element screenshots and
-// has the native host save them, so the copied text can point at the files.
-const NATIVE_HOST = 'com.claude_picker.host';
+// Background (service worker in Chromium, event page in Firefox): injects the
+// picker on demand, takes element screenshots and has the native host save them,
+// so the copied text can point at the files.
+// Firefox has the promise-based `browser`, Chromium only `chrome`.
+const ext = globalThis.browser ?? globalThis.chrome;
+const NATIVE_HOST = 'com.browser_element_picker.host';
 const MAX_SHOT_EDGE = 1400;
 
 async function togglePicker(tab) {
   if (!tab?.id) return;
   try {
-    await chrome.scripting.executeScript({
+    await ext.scripting.executeScript({
       target: { tabId: tab.id },
       files: ['page-probe.js'],
       world: 'MAIN',
     });
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['picker.js'] });
+    await ext.scripting.executeScript({ target: { tabId: tab.id }, files: ['picker.js'] });
   } catch (err) {
-    // chrome:// pages, the Web Store and similar cannot be scripted.
-    console.warn('Claude Element Picker: cannot run on this page.', err);
+    // Browser pages (chrome://, about:) and the add-on stores cannot be scripted.
+    console.warn('Browser Element Picker: cannot run on this page.', err);
   }
 }
 
 // The keyboard shortcut is bound to _execute_action, so it lands here too.
-chrome.action.onClicked.addListener(togglePicker);
+ext.action.onClicked.addListener(togglePicker);
 
-function native(message) {
-  return new Promise((resolve, reject) => {
-    chrome.runtime.sendNativeMessage(NATIVE_HOST, message, (response) => {
-      if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
-      else if (!response?.ok) reject(new Error(response?.error || 'Native host error'));
-      else resolve(response);
-    });
-  });
+async function native(message) {
+  const response = await ext.runtime.sendNativeMessage(NATIVE_HOST, message);
+  if (!response?.ok) throw new Error(response?.error || 'Native host error');
+  return response;
 }
 
 async function toBase64(blob) {
@@ -42,7 +41,7 @@ async function toBase64(blob) {
 
 /** One capture of the visible tab, cropped once per element rect. */
 async function captureElements(windowId, rects, viewportWidth) {
-  const dataUrl = await chrome.tabs.captureVisibleTab(windowId, { format: 'png' });
+  const dataUrl = await ext.tabs.captureVisibleTab(windowId, { format: 'png' });
   const bitmap = await createImageBitmap(await (await fetch(dataUrl)).blob());
   const scale = bitmap.width / viewportWidth;
   const pad = 6;
@@ -94,15 +93,15 @@ const iconSet = (prefix) =>
 
 /** Blue pointer while the picker is on in that tab, grey outline otherwise. */
 async function showState(tabId, active) {
-  await chrome.action.setIcon({ tabId, path: iconSet(active ? 'active-' : '') });
-  await chrome.action.setTitle({
+  await ext.action.setIcon({ tabId, path: iconSet(active ? 'active-' : '') });
+  await ext.action.setTitle({
     tabId,
-    title: active ? 'Stop picking (Esc)' : 'Pick an element for Claude Code',
+    title: active ? 'Stop picking (Esc)' : 'Pick elements',
   });
   return { ok: true };
 }
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
   let work;
   if (message?.type === 'state') work = showState(sender.tab.id, Boolean(message.active));
   else if (message?.type === 'store') work = handleStore(message, sender);
