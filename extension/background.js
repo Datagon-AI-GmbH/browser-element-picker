@@ -7,19 +7,38 @@ const FOLDER = 'browser-element-picker'; // inside the browser's download folder
 const DOWNLOAD_TIMEOUT = 10000;
 const MAX_SHOT_EDGE = 1400;
 
+/** Turns the picker on or off in every frame of the tab that can be scripted. */
+function setAllFrames(tabId, on) {
+  return ext.scripting
+    .executeScript({
+      target: { tabId, allFrames: true },
+      func: (value) => window.__elementPicker?.setActive(value),
+      args: [on],
+    })
+    .catch(() => {});
+}
+
 async function togglePicker(tab) {
   if (!tab?.id) return;
+  const tabId = tab.id;
   try {
-    await ext.scripting.executeScript({
-      target: { tabId: tab.id },
-      files: ['page-probe.js'],
-      world: 'MAIN',
-    });
-    await ext.scripting.executeScript({ target: { tabId: tab.id }, files: ['picker.js'] });
+    // The top frame must work; it holds the panel.
+    await ext.scripting.executeScript({ target: { tabId }, files: ['page-probe.js'], world: 'MAIN' });
+    await ext.scripting.executeScript({ target: { tabId }, files: ['picker.js'] });
   } catch (err) {
     // Browser pages (chrome://, about:) and the add-on stores cannot be scripted.
     console.warn('Browser Element Picker: cannot run on this page.', err);
+    return;
   }
+  // Child frames are a bonus: a frame the extension may not script is picked as a whole.
+  const allFrames = { tabId, allFrames: true };
+  await ext.scripting.executeScript({ target: allFrames, files: ['page-probe.js'], world: 'MAIN' }).catch(() => {});
+  await ext.scripting.executeScript({ target: allFrames, files: ['picker.js'] }).catch(() => {});
+  const [top] = await ext.scripting.executeScript({
+    target: { tabId },
+    func: () => window.__elementPicker.toggle(),
+  });
+  if (top?.result) await setAllFrames(tabId, true);
 }
 
 // The keyboard shortcut is bound to _execute_action, so it lands here too.
@@ -151,10 +170,20 @@ async function showState(tabId, active) {
   return { ok: true };
 }
 
+/** Passes a message from one frame's picker to another's, saying which frame sent it. */
+async function relay(message, sender) {
+  const payload = { ...message.payload, fromFrame: sender.frameId };
+  await ext.tabs.sendMessage(sender.tab.id, payload, { frameId: message.frameId ?? 0 }).catch(() => {});
+  return { ok: true };
+}
+
 ext.runtime.onMessage.addListener((message, sender, sendResponse) => {
   let work;
   if (message?.type === 'state') work = showState(sender.tab.id, Boolean(message.active));
   else if (message?.type === 'store') work = handleStore(message, sender);
+  else if (message?.type === 'whoami') work = Promise.resolve({ ok: true, frameId: sender.frameId });
+  else if (message?.type === 'stop-all') work = setAllFrames(sender.tab.id, false).then(() => ({ ok: true }));
+  else if (message?.type === 'relay') work = relay(message, sender);
   else work = Promise.reject(new Error('Unknown message'));
   work.then(sendResponse, (err) => sendResponse({ ok: false, error: String(err?.message || err) }));
   return true; // async response

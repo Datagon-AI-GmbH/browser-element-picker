@@ -96,6 +96,8 @@ Move the mouse over the page. The element under the cursor gets a blue outline a
 
 Clicks are swallowed while the picker is on, so you can pick buttons and links without triggering them.
 
+Elements inside iframes can be picked like any other, also when the iframe comes from another origin. The copied text names the iframe's URL, and the selector applies inside that iframe's document. If the extension may not run in an iframe, the iframe is picked as a whole and the label says *contents not accessible*.
+
 ### 3. Add a note and copy
 
 <img src="docs/images/3-panel.png" alt="The picker panel with two picked elements and a note" width="380" align="right">
@@ -151,7 +153,7 @@ Screenshots and the detail file are saved with the browser’s own download func
 
 ## Privacy
 
-Everything stays on your machine. The extension only runs on a tab when you start it there, and nothing is sent to any server. What leaves your machine is only what you paste somewhere yourself.
+Everything stays on your machine. The extension only runs on a tab when you start it there, and nothing is sent to any server. It asks for access to all websites only so that it can also run inside iframes from other sites; it does nothing on a page until you start it. What leaves your machine is only what you paste somewhere yourself.
 
 ## Uninstall
 
@@ -166,6 +168,7 @@ Remove the extension in the browser (`chrome://extensions`, or `about:addons` in
 | Claude Code can’t read the screenshot | On macOS, allow your terminal app to access the Downloads folder (System Settings → Privacy & Security → Files and Folders) |
 | Nothing happens on ⌘⇧E | The picker can’t run on browser pages (`chrome://`, `about:`) or the add-on stores. Check whether another extension or the browser uses the shortcut, and change it (see [Start the picker](#1-start-the-picker)) |
 | Firefox: the add-on is gone | Temporary add-ons are removed when Firefox quits. Load it again, or install it permanently (see [Firefox](#firefox)) |
+| An iframe is picked as a whole | The extension may not run in it. Firefox: allow the add-on on all websites (`about:addons` → the add-on → Permissions). Browser pages and add-on stores inside an iframe stay closed. You can always open the iframe's URL in its own tab and pick there |
 | A screenshot is missing | The element must be visible in the viewport when you copy. Scroll it into view first |
 
 **Updating:** download the new zip, replace the contents of your folder with it, and click the reload arrow on the extension in `chrome://extensions` (Firefox: load it again).
@@ -176,6 +179,8 @@ Remove the extension in the browser (`chrome://extensions`, or `about:addons` in
 
 ```sh
 open test/demo.html           # React demo page to try the picker on
+                              # test/iframes.html: same-origin, nested and cross-origin iframes
+                              # (serve test/ over http://localhost:PORT/ so the last one is cross-origin)
 node tools/make-icons.mjs     # regenerate the toolbar icons
 node tools/pack.mjs           # zip the extension into dist/browser-element-picker.zip (release asset, Firefox signing, stores)
 ```
@@ -189,7 +194,7 @@ Browser tab ──► picker.js ──► background.js ──► downloads API 
               clipboard text with the file paths ──► paste into Claude Code
 ```
 
-- `extension/picker.js` — picker UI, element description, selector building, clipboard text
+- `extension/picker.js` — picker UI, element description, selector building, clipboard text. Runs in every frame: the top frame holds the panel and draws all highlights; a child frame reports its hovered and picked elements (details through the background, geometry up the frame chain with `postMessage`, each parent adding its iframe's offset)
 - `extension/page-probe.js` — runs in the page to read React/Vue component names and source locations
 - `extension/background.js` — element screenshots, saving them with the downloads API (service worker in Chromium, event page in Firefox; uses `browser.*` where available, else `chrome.*`)
 
